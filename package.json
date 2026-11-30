@@ -1,6 +1,6 @@
 {
     "name": "teletex",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "description": "Teletex / T.61 string decoding",
     "keywords": [
         "teletex",

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [1.0.4] - 2026-11-30
+
+- Removed risk of stack overflow
+- Better performance and memory usage
+- Better resilience to wrong input types
+
 ## [1.0.3] - 2026-10-16
 
 ### Changed

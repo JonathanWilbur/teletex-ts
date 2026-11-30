@@ -92,10 +92,16 @@ function stringFromCharCodes (codes: number[]): string {
  * out there, and frankly, the value of this code is pretty low. Just don't use
  * Teletex. It was abandoned by the ITU, after all.
  *
- * Any characters not recognized as valid T.61 characters are simply passed
- * through to Unicode.
+ * Any characters not recognized as valid T.61 characters (including C0/C1
+ * control characters such as `NUL`, `ESC`, and `CSI`, as well as ISO-2022
+ * escape sequences) are passed through to Unicode unchanged. Because of this
+ * passthrough, distinct raw bytes can decode to the same character (for
+ * example, `0x24` and `0xA4` both decode to `$`).
  *
- * This implementation handles conversion diacritic modifiers.
+ * This implementation handles conversion of diacritic modifiers by emitting
+ * postfixed Unicode combining marks. The returned string is not Unicode
+ * normalized; callers comparing or indexing decoded strings should normalize
+ * the result (for example, via `.normalize("NFC")`).
  *
  * @param ttex The raw bytes of the T.61 string.
  * @returns The `string` equivalent.

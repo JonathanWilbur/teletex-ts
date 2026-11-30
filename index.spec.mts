@@ -63,4 +63,30 @@ describe("teletexToString", () => {
             teletexToString(input);
         });
     });
+
+    it("decodes inputs larger than the internal chunk buffer, including accents at the boundary", () => {
+        const prefixLen = 0x4000 - 1;
+        const input = new Uint8Array(prefixLen + 3);
+        input.fill("a".charCodeAt(0), 0, prefixLen);
+        input[prefixLen] = 0xC4;
+        input[prefixLen + 1] = "o".charCodeAt(0);
+        input[prefixLen + 2] = 0xA4;
+        const output = teletexToString(input);
+        assert.equal(output, "a".repeat(prefixLen) + "o\u{0303}$");
+    });
+
+    it("throws TypeError on non-Uint8Array inputs", () => {
+        assert.throws(
+            () => teletexToString(new Int8Array([-92]) as unknown as Uint8Array),
+            TypeError,
+        );
+        assert.throws(
+            () => teletexToString([0x41] as unknown as Uint8Array),
+            TypeError,
+        );
+        assert.throws(
+            () => teletexToString(null as unknown as Uint8Array),
+            TypeError,
+        );
+    });
 });

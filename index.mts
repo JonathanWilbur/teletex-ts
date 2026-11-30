@@ -6,8 +6,8 @@
 // Bytes 0x00-0x7F are identical to ASCII. Anything absent from the tables
 // below is passed through unchanged. Accent bytes are stored separately so
 // the hot loop can tell a combining mark from a normal mapping without a
-// second range check. Every mapped code point is in the BMP, so
-// String.fromCharCode is equivalent to String.fromCodePoint.
+// second range check. Every mapped code point is in the BMP, so each one
+// fits in a single UTF-16 code unit.
 
 const codePointByByte: Uint16Array = new Uint16Array(256);
 for (let byte: number = 0; byte < 256; byte++) {
@@ -67,22 +67,17 @@ accentByByte[0xCE] = 0x0328;
 accentByByte[0xCF] = 0x030C;
 
 /**
- * `String.fromCharCode` throws once the argument list is too long. 16,384
- * is comfortably under that limit and still one call for any realistic
- * TeletexString.
+ * Fixed-size UTF-16 code-unit buffer flushed via `TextDecoder`. Keeps auxiliary
+ * memory O(1) regardless of input size and avoids pushing large argument lists
+ * onto the JS call stack with `String.fromCharCode.apply`.
  */
 const CHAR_CODE_CHUNK: number = 0x4000;
-
-function stringFromCharCodes (codes: number[]): string {
-    if (codes.length <= CHAR_CODE_CHUNK) {
-        return String.fromCharCode.apply(null, codes);
-    }
-    let out: string = "";
-    for (let i: number = 0; i < codes.length; i += CHAR_CODE_CHUNK) {
-        out += String.fromCharCode.apply(null, codes.slice(i, i + CHAR_CODE_CHUNK));
-    }
-    return out;
-}
+const chunkBuffer: Uint16Array<ArrayBuffer> = new Uint16Array(CHAR_CODE_CHUNK);
+const IS_LITTLE_ENDIAN: boolean = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+const utf16Decoder: TextDecoder = new TextDecoder(
+    IS_LITTLE_ENDIAN ? "utf-16le" : "utf-16be",
+    { ignoreBOM: true },
+);
 
 /**
  * @summary Convert a T.61 / Teletex String into a normal Unicode string.
@@ -108,12 +103,16 @@ function stringFromCharCodes (codes: number[]): string {
  */
 export
 function teletexToString (ttex: Uint8Array): string {
+    if (!(ttex instanceof Uint8Array)) {
+        throw new TypeError("expected Uint8Array");
+    }
     /**
      * In T.61, the accents prefix a base character, whereas they postfix it
      * in Unicode. This variable exists to store a prefix to perform this swap.
      */
     let accent: number = 0;
-    const codePoints: number[] = [];
+    let out: string = "";
+    let pos: number = 0;
     for (let i: number = 0; i < ttex.length; i++) {
         const byte: number = ttex[i];
         const accentCode: number = accentByByte[byte];
@@ -124,16 +123,23 @@ function teletexToString (ttex: Uint8Array): string {
             accent = accentCode;
             continue;
         }
-        codePoints.push(codePointByByte[byte]);
+        if (pos >= CHAR_CODE_CHUNK - 1) {
+            out += utf16Decoder.decode(chunkBuffer.subarray(0, pos));
+            pos = 0;
+        }
+        chunkBuffer[pos++] = codePointByByte[byte];
         if (accent) {
-            codePoints.push(accent);
+            chunkBuffer[pos++] = accent;
             accent = 0;
         }
     }
     if (accent !== 0) {
         throw new Error("malformed teletex string: trailing accent");
     }
-    return stringFromCharCodes(codePoints);
+    if (pos > 0) {
+        out += utf16Decoder.decode(chunkBuffer.subarray(0, pos));
+    }
+    return out;
 }
 
 export default teletexToString;

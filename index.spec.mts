@@ -47,5 +47,20 @@ describe("teletexToString", () => {
         assert.throws(() => {
             teletexToString(input);
         });
-    })
+    });
+
+    it("throws when encountering a trailing accent", () => {
+        const encoder = new TextEncoder();
+        const input = Uint8Array.from([
+            ...encoder.encode("BigB"),
+            0xC4,
+            "o".charCodeAt(0),
+            0xC5,
+            "i".charCodeAt(0),
+            0xC4,
+        ]);
+        assert.throws(() => {
+            teletexToString(input);
+        });
+    });
 });

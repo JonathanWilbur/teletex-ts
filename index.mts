@@ -130,6 +130,9 @@ function teletexToString (ttex: Uint8Array): string {
             accent = 0;
         }
     }
+    if (accent !== 0) {
+        throw new Error("malformed teletex string: trailing accent");
+    }
     return stringFromCharCodes(codePoints);
 }
 

@@ -48,6 +48,8 @@
         "LICENSE.txt",
         "README.md",
         "CHANGELOG.md",
-        "index.mjs"
+        "index.mjs",
+        "index.d.mts",
+        "index.mjs.map"
     ]
 }

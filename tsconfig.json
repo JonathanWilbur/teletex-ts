@@ -23,7 +23,7 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "noUncheckedSideEffectImports": true,
-    "removeComments": true,
+    "removeComments": false,
     "moduleDetection": "force",
     "skipLibCheck": false,
     "lib": ["ES2022", "ESNext", "DOM"]

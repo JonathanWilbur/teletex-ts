@@ -1,4 +1,4 @@
-# ITU-T Recommendation T.61 Teletex-to-Unicode in TypeScript
+# ITU-T Recommendation T.61 Teletex and Unicode in TypeScript
 
 [![JSR](https://jsr.io/badges/@wildboar/teletex)](https://jsr.io/@wildboar/teletex)
 
@@ -20,8 +20,7 @@ See [the Wikipedia page on T.61](https://en.wikipedia.org/wiki/ITU_T.61).
 This module is ESM-only. I will not produce a CommonJS equivalent. Please get
 with the times and use ESM.
 
-This module has no dependencies and exports a single function that has 100%
-test coverage and really simple code.
+This module has no dependencies and exports functions for decoding and encoding.
 
 This code was written by a human, with some assistance from Cursor IDE. I would
 say about 90% of the code in this module was written by a real human.
@@ -29,16 +28,25 @@ say about 90% of the code in this module was written by a real human.
 ## Usage
 
 ```typescript
-const encoder = new TextEncoder();
-const input = Uint8Array.from([
-    ...encoder.encode("Big"),
-    0xA4,
-    ...encoder.encode("Money"),
-    0xA4,
-]);
-const output = teletexToString(input);
-assert.equal(output, "Big$Money$");
+import { stringToTeletex, teletexToString } from "teletex";
+
+const bytes = stringToTeletex("Cafe\u0301");
+// Uint8Array [0x43, 0x61, 0x66, 0xC2, 0x65]
+const text = teletexToString(bytes);
+// "Cafe\u0301" (normalize to NFC for "Café")
 ```
+
+The encoder reverses the decoder's mappings, including its passthrough of
+unrecognized bytes and controls. It accepts combining accents after their base
+character but does not normalize its input. Precomposed characters without a
+direct mapping (such as `é`), unsupported characters, standalone accents, and
+multiple accents on one base throw. Calling `.normalize("NFD")` first can make
+some precomposed strings encodable, but can also change directly mapped
+characters or produce unsupported sequences.
+
+Some bytes decode to the same character; encoding chooses the lowest matching
+byte. For example, both `0x24` and `0xA4` decode to `$`, which encodes as
+`0x24`. Byte-for-byte round-trips are therefore not guaranteed.
 
 ## See Also
 

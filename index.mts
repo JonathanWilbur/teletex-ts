@@ -66,6 +66,24 @@ accentByByte[0xCD] = 0x030B;
 accentByByte[0xCE] = 0x0328;
 accentByByte[0xCF] = 0x030C;
 
+// Prefer the lowest byte when the decoder maps multiple bytes to one character.
+// Accent bytes cannot be used as standalone characters.
+const byteByCodePoint: Map<number, number> = new Map();
+const byteByAccent: Map<number, number> = new Map();
+for (let byte: number = 0; byte < 256; byte++) {
+    const accent: number = accentByByte[byte];
+    if (accent) {
+        if (!byteByAccent.has(accent)) {
+            byteByAccent.set(accent, byte);
+        }
+    } else {
+        const codePoint: number = codePointByByte[byte];
+        if (!byteByCodePoint.has(codePoint)) {
+            byteByCodePoint.set(codePoint, byte);
+        }
+    }
+}
+
 /**
  * Fixed-size UTF-16 code-unit buffer flushed via `TextDecoder`. Keeps auxiliary
  * memory O(1) regardless of input size and avoids pushing large argument lists
@@ -138,6 +156,62 @@ function teletexToString (ttex: Uint8Array): string {
     }
     if (pos > 0) {
         out += utf16Decoder.decode(chunkBuffer.subarray(0, pos));
+    }
+    return out;
+}
+
+/**
+ * @summary Convert a Unicode string into T.61 / Teletex bytes.
+ * @description
+ *
+ * This reverses the mappings and passthrough behavior of `teletexToString`.
+ * When several bytes decode to the same character, the lowest byte is used.
+ * Combining accents are moved before their base character. Input is not
+ * Unicode-normalized; precomposed characters without a direct mapping must be
+ * decomposed into a base character and combining accent before encoding.
+ *
+ * Characters without a mapping, standalone accents, and multiple accents on
+ * one base cannot be represented.
+ *
+ * @param str The Unicode string to encode.
+ * @returns The T.61 bytes.
+ */
+export
+function stringToTeletex (str: string): Uint8Array {
+    // Reject non-strings rather than implicitly converting them to strings.
+    if (typeof str !== "string") {
+        throw new TypeError("expected string");
+    }
+
+    // Every character the decoder produces is one UTF-16 code unit and maps
+    // back to one byte, so the output has the same length as the input.
+    const out: Uint8Array = new Uint8Array(str.length);
+
+    for (let i: number = 0; i < str.length; i++) {
+        // Find the byte for this character, including passthrough characters.
+        const codePoint: number = str.charCodeAt(i);
+        const byte: number | undefined = byteByCodePoint.get(codePoint);
+        if (byte === undefined) {
+            // A supported accent here has no base, or follows another accent.
+            if (byteByAccent.has(codePoint)) {
+                throw new Error("malformed unicode string: misplaced or double accent");
+            }
+            // Include the whole character in the error, even for a surrogate pair.
+            const char: string = String.fromCodePoint(str.codePointAt(i)!);
+            throw new RangeError(`character cannot be represented in teletex: ${char}`);
+        }
+
+        // Look ahead for a Unicode accent after this base character. At the
+        // end of the string, charCodeAt returns NaN, which is not in the map.
+        const accent: number | undefined = byteByAccent.get(str.charCodeAt(i + 1));
+        if (accent !== undefined) {
+            // Teletex places the accent first, so reverse their order.
+            out[i] = accent;
+            out[i + 1] = byte;
+            i++; // The accent is already encoded; skip it on the next iteration.
+        } else {
+            out[i] = byte;
+        }
     }
     return out;
 }

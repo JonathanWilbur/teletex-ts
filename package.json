@@ -1,7 +1,7 @@
 {
     "name": "teletex",
     "version": "1.0.4",
-    "description": "Teletex / T.61 string decoding",
+    "description": "Teletex / T.61 string encoding and decoding",
     "keywords": [
         "teletex",
         "t61",

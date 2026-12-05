@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [1.1.0] - 2026-12-04
+
+- Support converting `string` into teletex
+
 ## [1.0.4] - 2026-11-30
 
 - Removed risk of stack overflow
